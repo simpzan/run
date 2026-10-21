@@ -48,29 +48,21 @@ def notify(title, body, group='', url=''):
 def notify_test():
     notify('喷嚏图卦20260427', '人类终于突破了两小时这个天堑', 'penti_tugua')
 
-def gmail(to_email, title, body, sender_email, sender_password):
-    import smtplib
-    from email.message import EmailMessage
-    msg = EmailMessage()
-    msg['Subject'] = title
-    msg['From'] = sender_email
-    msg['To'] = to_email
-    msg.set_content(body)
-    with smtplib.SMTP('smtp.gmail.com', 587) as server:
-        server.starttls()  # Secure the connection
-        server.login(sender_email, sender_password)
-        server.send_message(msg)
 def mail(title, body):
-    sender_email = 'world.explorer.chang@gmail.com'
-    sender_password = os.getenv('GMAIL_PASSWORD')
-    if not sender_password: return log.e('GMAIL_PASSWORD is not set')
-    gmail('simpzan@gmail.com', title, body, sender_email, sender_password)
+    import resend
+    resend.api_key = os.getenv('RESEND_KEY')
+    r = resend.Emails.send({
+      "from": "onboarding@resend.dev",
+      "to": "simpzan@gmail.com",
+      "subject": title,
+      "html": f'<a href="{body}">{title}</a>'
+    })
+
 def mail_test():
     title = '喷嚏图卦20261021 - 确有部分车企产品验证不充分'
     body = 'https://www.dapenti.com/blog/more.asp?name=xilei&id=196274'
     mail(title, body)
     print("Email sent successfully!")
-mail_test()
 
 def hello():
     log.i('kernel info')
