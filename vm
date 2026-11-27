@@ -290,22 +290,22 @@ def _wait_vm_ip(vm):
         log.print(f'ip not found for {vm}, try again later')
     log.done()
     return ip
-def ssh(vm, command=None):
+def ssh(vm, *command):
     vms = backend.get_vm_list()
     if not vms[vm]: return print(f'Error: vm {vm} not running')
     ip = _wait_vm_ip(vm)
     _wait_host(ip)
     options = '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -q'
     cmd = f'sshpass -p amd1234 ssh {options} root@{ip}'
-    if command: cmd += f' -T "{command}"'
+    if command: cmd += f' -T "{" ".join(command)}"'
     return _sh(cmd).returncode
 sh = ssh
 
-def run(vm, cmd=None, **kwargs):
+def run(vm, *cmd, **kwargs):
     if '--restart' in kwargs: stop(vm)
     vms = backend.get_vm_list()
     if not vms[vm]: start(vm)
-    return ssh(vm, cmd)
+    return ssh(vm, *cmd)
 
 def _change_name_to_ip(filepath):
     if ':' not in filepath: return filepath
