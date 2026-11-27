@@ -19,6 +19,20 @@ def _sh(cmds, wait=None, pipe=False):
 def _sh_out(cmds):
     return _sh(cmds, pipe=True).stdout
 
+def _bdf(address):
+    keys = ['domain', 'bus', 'slot', 'function']
+    domain, bus, device, function = [address.attrib[key][2:] for key in keys]
+    return f'{domain}:{bus}:{device}.{function}'
+
+def _parse_pci(xml_root):
+    pci = []
+    for hostdev in xml_root.findall(".//devices/hostdev"):
+        host_bdf = _bdf(hostdev.find("source/address"))
+        guest_address = hostdev.find("address")
+        guest_bdf = _bdf(guest_address) if guest_address is not None else '?'
+        pci.append((host_bdf, guest_bdf))
+    return pci
+
 class CliBackend:
     def __init__(self):
         self.fast_mode = False
@@ -37,12 +51,7 @@ class CliBackend:
     def get_vm_config(self, vm):
         texts = _sh_out(f'virsh dumpxml "{vm}"').strip()
         et = ET.fromstring(texts)
-        pci = []
-        for element in et.findall(".//devices/hostdev/source/address"):
-            keys = ['domain', 'bus', 'slot', 'function']
-            domain, bus, device, function = [element.attrib[key][2:] for key in keys]
-            bdf = f'{domain}:{bus}:{device}.{function}'
-            pci.append(bdf)
+        pci = _parse_pci(et)
         mem = int(et.find('.//currentMemory').text) / 1024 / 1024
         cpu = int(et.find('.//vcpu').text)
         return pci, mem, cpu
@@ -106,14 +115,7 @@ class ApiBackend:
         if domain is None: return [], 0, 0
 
         xml_root = ET.fromstring(domain.XMLDesc(0))
-
-        pci = []
-        for element in xml_root.findall(".//devices/hostdev/source/address"):
-            keys = ['domain', 'bus', 'slot', 'function']
-            domain, bus, device, function = [element.attrib[key][2:] for key in keys]
-            bdf = f'{domain}:{bus}:{device}.{function}'
-            pci.append(bdf)
-
+        pci = _parse_pci(xml_root)
         mem = int(xml_root.find('.//currentMemory').text) / 1024 / 1024
         cpu = int(xml_root.find('.//vcpu').text)
         return pci, mem, cpu
@@ -160,12 +162,13 @@ def _vm_info(vm):
     vms = backend.get_vm_list()
     hdds = backend.get_hdd(vm)
     pci, mem, cpu = backend.get_vm_config(vm)
+    host_guest_bdfs = [f'{host_bdf}={guest_bdf}' for host_bdf, guest_bdf in pci]
     print(f'''
 Name: {vm}
 Running: {vms[vm]}
 CPU cores: {cpu}
 System Memory: {mem}
-PCI: {pci}
+PCI: {host_guest_bdfs}
 IP: {backend.get_ip_of_vm(vm)}
 HDD: {len(hdds)}
 '''.strip())
@@ -257,7 +260,8 @@ def ls(**kwargs):
         if verbose:
             pci, mem, cpu = backend.get_vm_config(name)
             ip = backend.get_ip_of_vm(name) or '-'
-        print(f'{name:<{name_len_max}}\t {running:5} {cpu:>4} {mem:6.1f} {ip:>16}  {pci}')
+        host_bdfs = [host_bdf for host_bdf, _ in pci]
+        print(f'{name:<{name_len_max}}\t {running:5} {cpu:>4} {mem:6.1f} {ip:>16}  {host_bdfs}')
 cmd_list = ls
 
 
