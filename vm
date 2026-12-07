@@ -301,6 +301,22 @@ def ssh(vm, *command):
     return _sh(cmd).returncode
 sh = ssh
 
+def push(vm, path=None):
+    '''push the git repo in current dir to the path in the vm'''
+    if path is None: path = os.path.basename(os.getcwd())
+    ssh(vm, f'git init {path}')
+
+    ip = backend.get_ip_of_vm(vm)
+    _sh(f'''set +x
+        git remote remove {vm}
+        git remote add {vm} root@{ip}:{path}
+        git push {vm} HEAD:refs/heads/vm_tmp__ --force
+    ''')
+
+    commit = _sh_out('git rev-parse --short HEAD').strip()
+    ssh(vm, f'cd {path} && git checkout {commit}')
+git_push = push
+
 def run(vm, *cmd, **kwargs):
     if '--restart' in kwargs: stop(vm)
     vms = backend.get_vm_list()
