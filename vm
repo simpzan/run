@@ -301,12 +301,13 @@ def ssh(vm, *command):
     return _sh(cmd).returncode
 sh = ssh
 
-def ssh_config(vm, password):
+def ssh_config(vm, password=None):
     '''write ssh config and copy ssh key, so that `ssh <vm>` works'''
     vms = backend.get_vm_list()
     if not vms[vm]: return print(f'Error: vm {vm} not running')
     ip = _wait_vm_ip(vm)
     _wait_host(ip)
+    sshpass = f'sshpass -p {password}' if password else ''
     cmd = f'''set -ex
 sudo tee /etc/ssh/ssh_config.d/vm_{vm}.conf > /dev/null << 'EOF'
 Host {vm}
@@ -316,7 +317,7 @@ Host {vm}
     UserKnownHostsFile /dev/null
     LogLevel ERROR
 EOF
-sshpass -p {password} ssh-copy-id {vm} > /dev/null 2>&1
+{sshpass} ssh-copy-id {vm} > /dev/null 2>&1
 ssh {vm} hostname
 '''
     return _sh(cmd).returncode
