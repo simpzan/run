@@ -34,3 +34,9 @@ Or just run `./Runfile help`.
 
 ## auto complete task name
 When cursor is at the end of `run `, press Tab button will auto complete task names
+
+# vm cli
+
+```
+curl -OL https://raw.githubusercontent.com/simpzan/run/refs/heads/vm/vm && python3 vm install
+```
