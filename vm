@@ -318,7 +318,7 @@ Host {vm}
     LogLevel ERROR
 EOF
 {sshpass} ssh-copy-id {vm} > /dev/null 2>&1
-ssh {vm} hostname
+ssh {vm} 'hostnamectl set-hostname {vm}; hostname;'
 '''
     return _sh(cmd).returncode
 
