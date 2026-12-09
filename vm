@@ -6,6 +6,7 @@ import time
 import xml.etree.ElementTree as ET
 
 os.environ['LIBVIRT_DEFAULT_URI'] = 'qemu:///system'
+ssh_options = '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -q'
 
 def _sh(cmds, wait=None, pipe=False):
     stdout = subprocess.PIPE if pipe else None
@@ -295,13 +296,12 @@ def ssh(vm, *command):
     if not vms[vm]: return print(f'Error: vm {vm} not running')
     ip = _wait_vm_ip(vm)
     _wait_host(ip)
-    options = '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -q'
-    cmd = f'sshpass -p amd1234 ssh {options} root@{ip}'
+    cmd = f'ssh {ssh_options} root@{ip}'
     if command: cmd += f' -T "{" ".join(command)}"'
     return _sh(cmd).returncode
 sh = ssh
 
-def ssh_config(vm):
+def ssh_config(vm, password):
     '''write ssh config and copy ssh key, so that `ssh <vm>` works'''
     vms = backend.get_vm_list()
     if not vms[vm]: return print(f'Error: vm {vm} not running')
@@ -316,7 +316,7 @@ Host {vm}
     UserKnownHostsFile /dev/null
     LogLevel ERROR
 EOF
-sshpass -p amd1234 ssh-copy-id {vm} > /dev/null 2>&1
+sshpass -p {password} ssh-copy-id {vm} > /dev/null 2>&1
 ssh {vm} hostname
 '''
     return _sh(cmd).returncode
@@ -347,8 +347,7 @@ def _change_name_to_ip(filepath):
 def scp(src, dst):
     src = _change_name_to_ip(src)
     dst = _change_name_to_ip(dst)
-    options = '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -q'
-    _sh(f'sshpass -p amd1234 scp {options} -r {src} {dst}')
+    _sh(f'scp {ssh_options} -r {src} {dst}')
 cp = scp
 
 def xml(vm, edit=''):
