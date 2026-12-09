@@ -301,6 +301,26 @@ def ssh(vm, *command):
     return _sh(cmd).returncode
 sh = ssh
 
+def ssh_config(vm):
+    '''write ssh config and copy ssh key, so that `ssh <vm>` works'''
+    vms = backend.get_vm_list()
+    if not vms[vm]: return print(f'Error: vm {vm} not running')
+    ip = _wait_vm_ip(vm)
+    _wait_host(ip)
+    cmd = f'''set -ex
+sudo tee /etc/ssh/ssh_config.d/vm_{vm}.conf > /dev/null << 'EOF'
+Host {vm}
+    HostName {ip}
+    User root
+    StrictHostKeyChecking no
+    UserKnownHostsFile /dev/null
+    LogLevel ERROR
+EOF
+sshpass -p amd1234 ssh-copy-id {vm} > /dev/null 2>&1
+ssh {vm} hostname
+'''
+    return _sh(cmd).returncode
+
 def push(vm, path=None):
     '''push the git repo in current dir to the path in the vm'''
     if path is None: path = os.path.basename(os.getcwd())
@@ -354,7 +374,7 @@ def _complete(*_):
     if words[1] == 'gpu' and len(words) > 3:
         return _print_list(_get_gpus(), word1)
     state = None
-    if words[1] in ['stop', 'down', 'ssh', 'sh', 'scp', 'cp', 'console', 'restart']: state = True
+    if words[1] in ['stop', 'down', 'ssh', 'sh', 'ssh_config', 'scp', 'cp', 'console', 'restart']: state = True
     if words[1] in ['start', 'up']: state = False
     _print_list(backend.get_vm_list(state), word1)
 def install():
